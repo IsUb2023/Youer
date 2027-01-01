@@ -18,7 +18,7 @@ abstract class ThreadedLight {
                            boolean lit) {
         StarLightInterface engine=((Engine)this).youer$getLight();
         if (engine==null) return original;
-        return () -> {
+        return dev.youer.light.Timings.lighting(() -> {
             Boolean[] empty=StarLightEngine.getEmptySectionsForChunk(chunk);
             if (lit && chunk.getPersistedStatus().isOrAfter(ChunkStatus.LIGHT)) {
                 engine.forceLoadInChunk(chunk,empty);
@@ -26,6 +26,6 @@ abstract class ThreadedLight {
             } else {
                 engine.lightChunk(chunk,empty);
             }
-        };
+        }, lit);
     }
 }

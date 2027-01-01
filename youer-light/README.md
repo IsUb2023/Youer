@@ -26,3 +26,52 @@ A successful compilation does not establish compatibility or performance.
 
 GPL-3.0-only. See the upstream Moonrise LICENSE.md included in the output
 as LICENSE-Moonrise.md and the Youer license at the repository root.
+
+## Optional server-wide chunk work
+
+The new chunk hooks are off by default. Choose a mode before startup with a
+JVM property, for example `-Dyouer.chunks=observe`. Keep the same world,
+light engine, simulation distance, view distance and normal workload for
+comparisons. The controls apply per ChunkMap and require no vehicle mod.
+
+| Mode | Behavior |
+| --- | --- |
+| `off` | Skip the chunk mixins. |
+| `observe` | Count unload activity and time main-thread waits. Preserve the original retry behavior. |
+| `retry` | Also drop retries that no longer own a pending holder. Coalesce retries that are waiting for generation after a successful save future. |
+| `adaptive` | Also give save-ready holders a short chance to be reclaimed by the normal ticket system. |
+
+The retry queue checks up to 128 holders per world once per unload pass.
+It hands work back to the original scheduler. Grace uses a separate cap of
+64 holders per world and starts at two passes. Every 128 outcomes, at least
+25% reuse adds one pass and less than 6.25% subtracts one (range 1–10).
+An unload pass usually runs once per server tick. A reclaim counts only
+when the same holder is actually removed from pending unloads for reuse.
+At 85% used JVM heap or 2,000 pending holders the window drains and stops
+admitting holders until heap use is at most 70% and the backlog is below
+1,000. These are experimental limits. Used heap includes temporary garbage.
+Overflow goes to the ordinary scheduler. A flush drains both queues and
+bypasses deferral. No forced tickets, off-thread world mutations or changes
+to the save format are introduced by the chunk hooks.
+
+The separate `-Dyouer.light=false` startup property skips all Starlight
+mixins, including serialization. Default is true. Do not switch light
+engines in a running world. Keep the same engine for timing comparisons.
+
+The log reports unload attempts, actual reclaims, retries and stale retries
+every 600 passes with activity. Java Flight Recorder can capture two
+events with a default 1 ms threshold.
+
+* `youer.ChunkWait` covers managed waits in getChunk and getChunkFuture.
+  Inspect the caller stack. Durations include tasks processed while waiting
+  and can nest. They cannot be summed as main-thread idle time.
+* `youer.ChunkLight` separates queue and execution time for the Starlight
+  lightChunk PRE_UPDATE task. It does not cover every block light update.
+
+Compare wait outliers with long ticks, GC pauses and changes in allocation
+rate. A fall in allocated bytes alone does not establish a latency win.
+The build checks call sites on the supplied server binaries, including the
+version-specific synthetic retry method. Runtime mixin application,
+persistence at shutdown, light correctness and performance require a real
+server observation. This experiment retains Youer's existing asynchronous
+read path and does not port Moonrise's chunk scheduler.

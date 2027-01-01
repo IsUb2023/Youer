@@ -45,5 +45,5 @@ for name in ['common/util/WorldUtil']+['patches/starlight/'+x for x in
 resources=Path('build/classes')
 resources.mkdir(exist_ok=True,parents=True)
 (resources/'LICENSE-Moonrise.md').write_text(upstream('LICENSE.md'))
-(resources/'youer-light.mixins.json').write_text(json.dumps(dict(required=True,minVersion="0.8",package='dev.youer.light.mixin',compatibilityLevel="JAVA_21",server=mixins+['WorldLight','ThreadedLight'],injectors=dict(defaultRequire=1)),indent=2))
+(resources/'youer-light.mixins.json').write_text(json.dumps(dict(required=True,minVersion="0.8",package='dev.youer.light.mixin',compatibilityLevel="JAVA_21",server=mixins+['WorldLight','ThreadedLight','UnloadMixin','WaitMixin'],plugin='dev.youer.light.Selection',injectors=dict(defaultRequire=1)),indent=2))
 
