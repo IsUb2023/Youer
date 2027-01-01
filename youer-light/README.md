@@ -111,3 +111,21 @@ world data and thread ownership. A structural guard cannot detect every
 change made by a later transformer. Inspect the active configuration and
 the startup log before attributing results to this option. Do not combine
 it with another packer replacement without checking compatibility first.
+
+## Optional empty unload set compaction
+
+Our performance work targets many simultaneous trains and airships. Other Create features receive less testing. Mod and plugin compatibility remains a goal.
+
+Use `-Dyouer.compactDrops=true` together with `-Dyouer.chunks=adaptive`. The default is off.
+Iterator removal can leave a large hash table behind. In a quiet period of
+about 200 passes the server can ask fastutil to trim an empty, unmodified
+LongOpenHashSet to capacity for 256 keys. Only the outermost return from
+normal unload processing can do this. No queued key is moved. A change in
+capacity can change the iteration order of future batches.
+The existing tick budget, generation checks, event paths and save hooks stay in place.
+Observe, retry, save-all and world flushing do not perform compaction.
+
+The log counts trim requests, including no-ops, and reports allocation failures.
+Use the caller of LongOpenHashSet iterator samples to distinguish unload work
+from other sets. Measure both server-thread cost and tick outliers with normal
+traffic. This change does not guarantee a latency improvement.

@@ -11,6 +11,7 @@ public final class Selection implements IMixinConfigPlugin {
     private static final boolean LIGHT = Boolean.parseBoolean(System.getProperty("youer.light", "true"));
     public static final String MODE = System.getProperty("youer.chunks", "off");
     public static final boolean ADAPTIVE = MODE.equals("adaptive");
+    public static final boolean COMPACT_DROPS = ADAPTIVE && Boolean.getBoolean("youer.compactDrops");
     public static final boolean OPTIMIZE = ADAPTIVE || MODE.equals("retry");
 
     @Override public boolean shouldApplyMixin(String target, String mixin) {

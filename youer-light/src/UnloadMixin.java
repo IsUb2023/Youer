@@ -3,6 +3,8 @@ package dev.youer.light.mixin;
 import dev.youer.light.chunks.UnloadWindow;
 import dev.youer.light.Selection;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.function.BooleanSupplier;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
@@ -14,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ChunkMap.class)
 abstract class UnloadMixin {
     @Shadow @Final private Long2ObjectLinkedOpenHashMap<ChunkHolder> pendingUnloads;
+    @Shadow @Final private LongSet toDrop;
     @Shadow @Final public ServerLevel level;
     @Shadow private void scheduleUnload(long pos, ChunkHolder holder) { throw new AssertionError(); }
     @Shadow private void processUnloads(BooleanSupplier time) { throw new AssertionError(); }
@@ -21,6 +24,8 @@ abstract class UnloadMixin {
     @Unique private final UnloadWindow<ChunkHolder> youer$window = new UnloadWindow<>();
     @Unique private boolean youer$flushing;
     @Unique private int youer$passes;
+    @Unique private int youer$quietPasses, youer$trimCalls, youer$trimFailures, youer$peakQueue;
+    @Unique private int youer$unloadDepth;
     @Unique private long youer$drops, youer$reclaims, youer$retries, youer$stale;
 
     // During save-all and shutdown no extra work may depend on a later tick.
@@ -35,6 +40,12 @@ abstract class UnloadMixin {
 
     @Inject(method="processUnloads", at=@At("HEAD"), require=1)
     private void youer$drain(BooleanSupplier time, CallbackInfo ci) {
+        if (Selection.COMPACT_DROPS) {
+            ++youer$unloadDepth;
+            int queued = toDrop.size();
+            if (queued > 256) youer$quietPasses = 0;
+            youer$peakQueue = Math.max(youer$peakQueue, queued);
+        }
         youer$window.begin(Selection.ADAPTIVE, pendingUnloads.size());
         if (youer$window.pending()) {
             youer$window.drain(youer$flushing, pendingUnloads::get,
@@ -45,8 +56,26 @@ abstract class UnloadMixin {
 
     @Inject(method="processUnloads", at=@At("RETURN"), require=1)
     private void youer$report(BooleanSupplier time, CallbackInfo ci) {
+        // Fastutil iterator removals can leave a large bucket array behind.
+        // Never rehash a live queue or touch a mod's replacement implementation.
+        if (Selection.COMPACT_DROPS && --youer$unloadDepth == 0 && !youer$flushing
+                && level.getServer().isSameThread() && toDrop.getClass() == LongOpenHashSet.class) {
+            if (youer$quietPasses < 200) ++youer$quietPasses;
+            if (youer$quietPasses >= 200 && toDrop.isEmpty()) {
+                youer$quietPasses = 0;
+                ++youer$trimCalls;
+                // true also includes the already-small case.
+                if (!((LongOpenHashSet) toDrop).trim(256)) ++youer$trimFailures;
+            }
+        }
         if (++youer$passes < 600 && !youer$flushing) return;
         youer$passes = 0;
+        if (Selection.COMPACT_DROPS && (youer$peakQueue != 0 || youer$drops != 0)) {
+            com.mojang.logging.LogUtils.getLogger().info(
+                "[Youer Drops] {} peakQueue={} trimCalls={} trimFailures={}",
+                level.dimension().location(), youer$peakQueue, youer$trimCalls, youer$trimFailures);
+            youer$peakQueue = youer$trimCalls = youer$trimFailures = 0;
+        }
         if ((youer$drops | youer$reclaims | youer$retries) == 0 && !youer$window.hasStats()) return;
         com.mojang.logging.LogUtils.getLogger().info(
             "[Youer Chunks] {} mode={} drops={} reclaims={} retries={} stale={} pending={} {}",

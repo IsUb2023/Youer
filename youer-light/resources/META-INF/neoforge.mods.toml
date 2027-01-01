@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="GPL-3.0-only"
 [[mods]]
 modId="youer_light"
-version="0.3.0"
+version="0.4.0"
 displayName="Youer Light"
 [[mixins]]
 config="youer-light.mixins.json"

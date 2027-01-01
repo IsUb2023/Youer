@@ -45,3 +45,9 @@ reclaim = require_call(chunk_map, "updateChunkScheduling",
 if "pendingUnloads:" not in reclaim:
     raise SystemExit("Re-check the holder reclaim path")
 print("Checked the Youer unload, reclaim, flush and main-thread wait targets.")
+
+drop = require_call(chunk_map, "processUnloads", "LongSet.iterator:()Lit/unimi/dsi/fastutil/longs/LongIterator;")
+if not (0 <= drop.find("Field toDrop:Lit/unimi/dsi/fastutil/longs/LongSet;") <
+        drop.find("LongSet.iterator:") < drop.find("LongIterator.nextLong:()J") <
+        drop.find("LongIterator.remove:()V")):
+    raise SystemExit("Re-check the unload set and iterator")
