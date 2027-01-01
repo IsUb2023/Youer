@@ -75,3 +75,39 @@ version-specific synthetic retry method. Runtime mixin application,
 persistence at shutdown, light correctness and performance require a real
 server observation. This experiment retains Youer's existing asynchronous
 read path and does not port Moonrise's chunk scheduler.
+
+## Optional block palette buffer
+
+The default is off. To opt in on this server build, set
+`-Dyouer.paletteScratch=true` before launch. The setting is independent
+of both the light engine and the unload modes. No client change is required.
+
+The module examines the block palette packer during mixin application. It
+recognizes the pinned allocation, unpack, remapping and bit-packing sites.
+If the expected layout is absent, it leaves the method alone. An enabled
+patch can reuse a 4,096-element array per packing thread. Only the exact
+SimpleBitStorage and ZeroBitStorage types with that size are eligible.
+Other implementations, biome palettes and nested invocations get fresh
+arrays. After an exceptional exit that thread conservatively uses fresh
+arrays. The output stream owns its packed words. This change keeps the
+original locking, codec, palette ordering and serialization hooks.
+
+To verify a build offline, supply the existing libraries and a local region
+with internal zlib chunks. The comparison never writes to the region.
+
+    bash check/compare.sh /path/to/youer/libraries /path/to/region.mca
+
+The check compares palette indices, order, presence of data and every
+packed word in two isolated JVMs. The byte counts measure allocations
+within pack() only. The check does not exercise the full mod loader.
+
+### Compatibility policy
+
+Both NeoForge mods and Bukkit plugins must remain compatible. Keep an
+optimization disabled for general use until checking the intended mod and
+plugin set, normal startup, play, save and reload. Preserve plugin event
+delivery, cancellation and ordering. Preserve mod hooks, custom storage,
+world data and thread ownership. A structural guard cannot detect every
+change made by a later transformer. Inspect the active configuration and
+the startup log before attributing results to this option. Do not combine
+it with another packer replacement without checking compatibility first.
