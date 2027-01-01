@@ -15,6 +15,11 @@ public final class Selection implements IMixinConfigPlugin {
     public static final boolean OPTIMIZE = ADAPTIVE || MODE.equals("retry");
 
     @Override public boolean shouldApplyMixin(String target, String mixin) {
+        if (mixin.endsWith(".CandidateMap") || mixin.endsWith(".CandidateHolder")
+            || mixin.endsWith(".TickView")) return Boolean.getBoolean("youer.tickCandidates");
+        if (mixin.endsWith(".SectionTypes") || mixin.endsWith(".SectionLookup"))
+            return Boolean.getBoolean("youer.lazyEntityIndex");
+        if (mixin.endsWith(".PacketLight")) return LIGHT && Boolean.getBoolean("youer.packetLight");
         if (mixin.endsWith(".PaletteMixin")) return Boolean.getBoolean("youer.paletteScratch");
         if (mixin.endsWith(".UnloadMixin") || mixin.endsWith(".WaitMixin")) {
             return OPTIMIZE || MODE.equals("observe");
@@ -26,6 +31,11 @@ public final class Selection implements IMixinConfigPlugin {
     @Override public void acceptTargets(Set<String> own, Set<String> other) {}
     @Override public List<String> getMixins() { return null; }
     @Override public void preApply(String t, ClassNode c, String m, IMixinInfo i) {
+        if (m.endsWith(".PacketLight")) {
+            boolean applied = PacketLightPatch.apply(c);
+            System.getLogger("Youer Light").log(System.Logger.Level.INFO,
+                applied ? "Private light snapshots enabled" : "Unrecognised light packet, keeping original");
+        }
         if (m.endsWith(".PaletteMixin")) {
             boolean applied = PalettePatch.apply(c);
             System.getLogger("Youer Light").log(System.Logger.Level.INFO,

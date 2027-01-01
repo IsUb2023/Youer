@@ -129,3 +129,34 @@ The log counts trim requests, including no-ops, and reports allocation failures.
 Use the caller of LongOpenHashSet iterator samples to distinguish unload work
 from other sets. Measure both server-thread cost and tick outliers with normal
 traffic. This change does not guarantee a latency improvement.
+
+## Optional traffic work in 0.5.0
+
+This work targets smooth operation of many concurrent trains and zeppelins.
+Other Create features have lower profiling priority. Mod and plugin compatibility
+remains a goal. The three dedicated-server options default to off.
+
+* `-Dyouer.tickCandidates=true` filters only the input to the ticking loop.
+  After the same visible map survives a tick, keep its iteration order and
+  exclude only exact vanilla holders with the unloaded future sentinel.
+  Subclasses such as Sable plot holders and incomplete futures stay eligible.
+  The original loop still gets the ticking chunk, shuffles, spawns and broadcasts.
+  Invalidate on both ticking future assignments and visible map replacement.
+  Keep off for integrations writing these fields outside the verified methods
+  or replacing entries in the published visible map in place.
+* `-Dyouer.packetLight=true` with this light engine uses the snapshot already
+  copied under the Starlight reader lock. Only the original packet method shape
+  qualifies. Unknown light readers retain their normal copy.
+* `-Dyouer.lazyEntityIndex=true` avoids a typed section lookup only for
+  provably empty results in empty or singleton storage. Live collections
+  returned by the public find method retain their original semantics.
+
+The traffic log counts view builds, cache hits and excluded iterations per
+dimension over 1200 ticking passes. Light snapshots reused and empty lookups
+avoided are server-wide cumulative counters. No broad performance claim is
+implied. Design references from AsyncYouer, independently implemented for
+this server's holder, lighting and entity APIs:
+
+- https://github.com/resetsai/Youer/commit/2121301e89581e8c5f5df3598a82c6c2b316ceeb
+- https://github.com/resetsai/Youer/commit/96c273c3849cc8c8620ec438cb076c032570e751
+- https://github.com/resetsai/Youer/commit/41d8967b24c31f611352aac3ef554538f7d8c3cb

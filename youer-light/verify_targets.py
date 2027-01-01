@@ -51,3 +51,18 @@ if not (0 <= drop.find("Field toDrop:Lit/unimi/dsi/fastutil/longs/LongSet;") <
         drop.find("LongSet.iterator:") < drop.find("LongIterator.nextLong:()J") <
         drop.find("LongIterator.remove:()V")):
     raise SystemExit("Re-check the unload set and iterator")
+
+# These sites are specific to the installed Youer server. Recheck them on rebases.
+holders = disassemble("ChunkHolder")
+future = "Field tickingChunkFuture:Ljava/util/concurrent/CompletableFuture;"
+writes = [line for line in holders.splitlines() if "putfield" in line and future in line]
+if len(writes) != 3 or method(holders, "updateFutures").count("putfield") < 2:
+    raise SystemExit("Re-check ticking future assignment sites")
+if sum("putfield" in l and future in l for l in method(holders, "updateFutures").splitlines()) != 2:
+    raise SystemExit("Re-check future invalidation")
+require_call(holders, "getTickingChunk", "getTickingChunkFuture:")
+require_call(cache, "tickChunks", "ChunkMap.getChunks:")
+require_call(cache, "tickChunks", "ChunkHolder.getTickingChunk:")
+require_call(chunk_map, "getChunks", "Field visibleChunkMap:")
+require_call(chunk_map, "promoteChunkMap", "Long2ObjectLinkedOpenHashMap.clone:")
+print("Verified tick view and holder lifecycle.")

@@ -33,6 +33,22 @@ for name in ['common/util/WorldUtil']+['patches/starlight/'+x for x in
         s=s[:s.index('    public ServerLightQueue getServerLightQueue')] + s[s.index('    public boolean hasSkyLight()'):]
         s=s.replace('((ChunkSystemLevel)this.world).moonrise$getAnyChunkIfLoaded(chunkX, chunkZ)','(ChunkAccess)this.lightAccess.getChunkForLighting(chunkX, chunkZ)')
         s=s.replace('MultiThreadedQueue','java.util.ArrayDeque')
+        marker="""    private interface SnapshotReader extends LayerLightEventListener {}
+    public static DataLayer packetCopy(DataLayer data, LayerLightEventListener source) {
+        if (source instanceof SnapshotReader && data.getClass() == DataLayer.class) {
+            dev.youer.light.TrafficHooks.LIGHT.increment();
+            return data;
+        }
+        return data.copy();
+    }
+"""
+        reader='new LayerLightEventListener() {'
+        if s.count(reader)!=2 or s.count('.toVanillaNibble()')!=2:
+            raise SystemExit('Re-check the two Starlight snapshot readers')
+        s=s.replace(reader,'new SnapshotReader() {')
+        s=s[:s.rindex('}')] + marker + '}\n'
+    if name.endswith('SWMRNibbleArray') and 'new DataLayer(this.storageVisible.clone())' not in s:
+        raise SystemExit('Re-check light snapshot isolation')
     if name.endswith('/StarLightEngine'):
         s=s.replace('import ca.spottedleaf.concurrentutil.util.IntegerUtil;','').replace('IntegerUtil.branchlessAbs','Math.abs').replace('IntegerUtil.getTrailingBit','Integer.lowestOneBit').replace('IntegerUtil.trailingZeros','Integer.numberOfTrailingZeros')
     s=s.replace('pollOrBlockAdds()', 'poll()')
@@ -45,5 +61,5 @@ for name in ['common/util/WorldUtil']+['patches/starlight/'+x for x in
 resources=Path('build/classes')
 resources.mkdir(exist_ok=True,parents=True)
 (resources/'LICENSE-Moonrise.md').write_text(upstream('LICENSE.md'))
-(resources/'youer-light.mixins.json').write_text(json.dumps(dict(required=True,minVersion="0.8",package='dev.youer.light.mixin',compatibilityLevel="JAVA_21",server=mixins+['WorldLight','ThreadedLight','UnloadMixin','WaitMixin','PaletteMixin'],plugin='dev.youer.light.Selection',injectors=dict(defaultRequire=1)),indent=2))
+(resources/'youer-light.mixins.json').write_text(json.dumps(dict(required=True,minVersion="0.8",package='dev.youer.light.mixin',compatibilityLevel="JAVA_21",server=mixins+['WorldLight','ThreadedLight','UnloadMixin','WaitMixin','PaletteMixin','CandidateMap','CandidateHolder','TickView','SectionTypes','SectionLookup','PacketLight'],plugin='dev.youer.light.Selection',injectors=dict(defaultRequire=1)),indent=2))
 
